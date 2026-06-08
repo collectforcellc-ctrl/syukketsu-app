@@ -1,0 +1,1951 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>陸上クラブ出欠・振替管理システム</title>
+    <!-- Tailwind CSS for UI styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts for beautiful typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for professional modern icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+        }
+        /* Custom scrollbar for better look */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Navigation / Header -->
+    <header class="bg-gradient-to-r from-blue-700 to-indigo-800 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-white/10 p-2 rounded-lg">
+                        <i class="fa-solid fa-person-running text-2xl text-emerald-400"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-lg leading-tight">陸上クラブ 出欠・振替管理</h1>
+                        <p class="text-xs text-indigo-200">Track & Field Club Attendance & Transfers</p>
+                    </div>
+                </div>
+                
+                <!-- 管理基準月のシミュレーション切り替え用コントロールを追加 -->
+                <div class="flex items-center space-x-2 bg-indigo-900/60 border border-indigo-500/30 px-3 py-1.5 rounded-xl shadow-inner">
+                    <span class="text-[10px] font-bold text-indigo-200"><i class="fa-solid fa-clock mr-1 text-emerald-400"></i>管理基準月:</span>
+                    <select id="system-reference-month" onchange="changeReferenceMonth(this.value)" class="bg-indigo-800 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg border-none py-1 px-2 cursor-pointer outline-none transition-colors">
+                        <option value="2026-05">2026年 5月</option>
+                        <option value="2026-06" selected>2026年 6月</option>
+                        <option value="2026-07">2026年 7月</option>
+                        <option value="2026-08">2026年 8月</option>
+                        <option value="2026-09">2026年 9月</option>
+                    </select>
+                </div>
+                
+                <!-- Desktop Tabs -->
+                <nav class="hidden md:flex space-x-1">
+                    <button onclick="switchTab('dashboard')" id="nav-dashboard" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition-all duration-150 bg-white/10 text-white">
+                        <i class="fa-solid fa-chart-pie mr-2"></i>分析
+                    </button>
+                    <button onclick="switchTab('attendance')" id="nav-attendance" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition-all duration-150 text-indigo-100 hover:bg-white/5 hover:text-white">
+                        <i class="fa-solid fa-calendar-check mr-2"></i>出欠登録
+                    </button>
+                    <button onclick="switchTab('students')" id="nav-students" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition-all duration-150 text-indigo-100 hover:bg-white/5 hover:text-white">
+                        <i class="fa-solid fa-users mr-2"></i>生徒・振替管理
+                    </button>
+                    <button onclick="switchTab('settings')" id="nav-settings" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition-all duration-150 text-indigo-100 hover:bg-white/5 hover:text-white">
+                        <i class="fa-solid fa-sliders mr-2"></i>設定・保存
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 shadow-lg flex justify-around py-2 z-40">
+        <button onclick="switchTab('dashboard')" id="mobile-nav-dashboard" class="mobile-tab-btn flex flex-col items-center justify-center text-xs font-semibold text-indigo-600">
+            <i class="fa-solid fa-chart-pie text-lg mb-0.5"></i>
+            <span>分析</span>
+        </button>
+        <button onclick="switchTab('attendance')" id="mobile-nav-attendance" class="mobile-tab-btn flex flex-col items-center justify-center text-xs font-semibold text-slate-400">
+            <i class="fa-solid fa-calendar-check text-lg mb-0.5"></i>
+            <span>出欠</span>
+        </button>
+        <button onclick="switchTab('students')" id="mobile-nav-students" class="mobile-tab-btn flex flex-col items-center justify-center text-xs font-semibold text-slate-400">
+            <i class="fa-solid fa-users text-lg mb-0.5"></i>
+            <span>生徒・振替</span>
+        </button>
+        <button onclick="switchTab('settings')" id="mobile-nav-settings" class="mobile-tab-btn flex flex-col items-center justify-center text-xs font-semibold text-slate-400">
+            <i class="fa-solid fa-sliders text-lg mb-0.5"></i>
+            <span>設定</span>
+        </button>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-12">
+        
+        <!-- Toast Notification Area -->
+        <div id="toast" class="fixed bottom-20 md:bottom-5 right-5 z-50 transform translate-y-10 opacity-0 transition-all duration-300 ease-out flex items-center bg-slate-950 text-white px-4 py-3 rounded-xl shadow-2xl space-x-3 pointer-events-none">
+            <div id="toast-icon" class="text-emerald-400"><i class="fa-solid fa-circle-check"></i></div>
+            <span id="toast-msg" class="text-sm font-medium">保存しました。</span>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- DASHBOARD TAB -->
+        <!-- ========================================== -->
+        <section id="tab-dashboard" class="tab-content space-y-6">
+            <!-- Header Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">登録生徒総数</p>
+                        <h3 id="stat-total-students" class="text-3xl font-bold text-slate-800 mt-1">0</h3>
+                    </div>
+                    <div class="bg-indigo-50 text-indigo-600 p-4 rounded-xl">
+                        <i class="fa-solid fa-users text-2xl"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">今月の平均出席率</p>
+                        <h3 id="stat-avg-attendance" class="text-3xl font-bold text-slate-800 mt-1">0%</h3>
+                    </div>
+                    <div class="bg-emerald-50 text-emerald-600 p-4 rounded-xl">
+                        <i class="fa-solid fa-circle-check text-2xl"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">本日登録の出欠</p>
+                        <h3 id="stat-today-records" class="text-3xl font-bold text-slate-800 mt-1">0 件</h3>
+                    </div>
+                    <div class="bg-amber-50 text-amber-600 p-4 rounded-xl">
+                        <i class="fa-solid fa-calendar-day text-2xl"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">クラブコース総数</p>
+                        <h3 id="stat-total-courses" class="text-3xl font-bold text-slate-800 mt-1">12</h3>
+                    </div>
+                    <div class="bg-blue-50 text-blue-600 p-4 rounded-xl">
+                        <i class="fa-solid fa-person-running text-2xl"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chart Section & High-level summary -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Main Chart -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 lg:col-span-2 flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-lg">コース別 出席率状況</h3>
+                            <p class="text-xs text-slate-400">現在の全期間における平均出席率</p>
+                        </div>
+                        <span class="text-xs bg-indigo-50 text-indigo-700 font-semibold px-2.5 py-1 rounded-full"><i class="fa-solid fa-chart-simple mr-1"></i>動的集計</span>
+                    </div>
+                    <div class="relative min-h-[280px] w-full flex items-center justify-center">
+                        <canvas id="courseChart" class="max-h-[300px]"></canvas>
+                    </div>
+                </div>
+
+                <!-- Recent Activities / Notifications -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-bold text-slate-800 text-lg">最近の出欠登録履歴</h3>
+                            <span class="text-xs text-slate-400">直近4件</span>
+                        </div>
+                        <div id="recent-activities-list" class="space-y-4">
+                            <!-- Populated by JS -->
+                            <p class="text-slate-400 text-center py-8 text-sm">履歴はまだありません。</p>
+                        </div>
+                    </div>
+                    <button onclick="switchTab('attendance')" class="mt-4 w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold py-2.5 px-4 rounded-xl text-sm transition-colors duration-200">
+                        <i class="fa-solid fa-circle-plus mr-2"></i>出欠をつける
+                    </button>
+                </div>
+            </div>
+
+            <!-- List of Courses with Quick Action buttons -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-lg">コース一覧</h3>
+                        <p class="text-xs text-slate-400">コースをクリックすると、すぐに今日の出欠確認にジャンプします</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3" id="course-quick-links">
+                    <!-- Dynamic generation -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- ATTENDANCE REGISTRATION TAB -->
+        <!-- ========================================== -->
+        <section id="tab-attendance" class="tab-content space-y-6 hidden">
+            <!-- Filter Controls Panel -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                <h3 class="font-bold text-slate-800 text-lg mb-4"><i class="fa-solid fa-magnifying-glass mr-2 text-indigo-600"></i>対象コース・日付の選択</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Date Input -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1.5 uppercase">対象日付</label>
+                        <div class="relative">
+                            <input type="date" id="attendance-date" onchange="loadAttendanceList()" class="w-full bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-xl px-4 py-2.5 text-slate-800 font-medium outline-none transition-all">
+                        </div>
+                    </div>
+                    <!-- Course Select -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1.5 uppercase">対象コース</label>
+                        <select id="attendance-course" onchange="loadAttendanceList()" class="w-full bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-xl px-4 py-2.5 text-slate-800 font-medium outline-none transition-all">
+                            <!-- Populate dynamically -->
+                        </select>
+                    </div>
+                    <!-- Search Bar in student selection -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1.5 uppercase">生徒名検索 (絞り込み)</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                            </span>
+                            <input type="text" id="attendance-search" oninput="filterAttendanceList()" placeholder="生徒名で絞り込む..." class="w-full bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-xl pl-9 pr-4 py-2.5 text-slate-800 text-sm outline-none transition-all">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Attendance Marking Screen -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                <!-- Info Header bar -->
+                <div class="bg-slate-50 px-6 py-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="flex items-center space-x-3">
+                        <span id="active-course-tag" class="bg-indigo-600 text-white font-bold text-xs px-3 py-1 rounded-full">未選択</span>
+                        <h4 id="active-date-tag" class="font-bold text-slate-700 text-sm"></h4>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="markAll('出席')" class="bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-bold text-xs px-3 py-1.5 rounded-lg transition-colors">
+                            全員出席
+                        </button>
+                        <button onclick="markAll('欠席')" class="bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 font-bold text-xs px-3 py-1.5 rounded-lg transition-colors">
+                            全員欠席
+                        </button>
+                        <button onclick="markAll('クリア')" class="bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200 font-bold text-xs px-3 py-1.5 rounded-lg transition-colors">
+                            クリア
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Student List Container -->
+                <div class="p-6">
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-100">
+                            <thead>
+                                <tr class="text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                                    <th class="pb-3 w-12">No.</th>
+                                    <th class="pb-3">生徒名 (ふりがな)</th>
+                                    <th class="pb-3">現在の振替残</th>
+                                    <th class="pb-3">出欠選択</th>
+                                    <th class="pb-3">振替処理設定</th>
+                                    <th class="pb-3 max-w-[200px]">連絡事項・メモ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="attendance-students-body" class="divide-y divide-slate-100">
+                                <!-- Dynamic rows of students in course -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div id="no-students-warning" class="hidden text-center py-12">
+                        <div class="bg-slate-50 p-6 rounded-2xl max-w-md mx-auto">
+                            <i class="fa-solid fa-circle-exclamation text-amber-500 text-3xl mb-3"></i>
+                            <h5 class="font-bold text-slate-700 mb-1">対象生徒がいません</h5>
+                            <p class="text-xs text-slate-400 mb-4">選択したコースに所属する生徒が登録されていません。「生徒管理」からコースを割り当ててください。</p>
+                            <button onclick="switchTab('students')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2 px-4 rounded-xl">
+                                生徒の管理へ
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer with Save button -->
+                <div class="bg-slate-50 px-6 py-4 border-t border-slate-100 flex items-center justify-between">
+                    <div class="text-xs text-slate-400 invisible" id="unsaved-indicator">
+                        <i class="fa-solid fa-circle text-amber-500 mr-1.5 animate-pulse"></i>未保存の変更があります
+                    </div>
+                    <button onclick="saveAttendance()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-xl text-sm transition-all duration-150 flex items-center shadow-md hover:shadow-lg">
+                        <i class="fa-solid fa-floppy-disk mr-2"></i>出欠を保存
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- STUDENT & TRANSFER MANAGEMENT TAB -->
+        <!-- ========================================== -->
+        <section id="tab-students" class="tab-content space-y-6 hidden">
+            
+            <!-- Transfer collective granting tool -->
+            <div class="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 p-6 rounded-2xl shadow-sm">
+                <h3 class="font-bold text-amber-900 text-lg mb-2">
+                    <i class="fa-solid fa-cloud-sun-rain mr-2 text-amber-600"></i>振替回数の一括付与（イベント対応）
+                </h3>
+                <p class="text-xs text-amber-700 mb-4 leading-relaxed">
+                    雨天中止、大会開催、年末年始お休みなど、クラブ全体の理由で振替権利が発生した場合に、対象生徒全員へ振替数を一括で付与できます。
+                    <strong class="text-rose-600 block mt-1"><i class="fa-solid fa-circle-info mr-1"></i>付与された振替は、指定した「付与対象月」を含めて3ヶ月間（3ヶ月後の月末）有効です。期限を過ぎると自動消滅します。</strong>
+                </p>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                    <!-- Reason -->
+                    <div>
+                        <label class="block text-xs font-bold text-amber-800 mb-1.5">付与理由（イベント内容）</label>
+                        <select id="bulk-transfer-reason" class="w-full bg-white border border-amber-200 focus:ring-2 focus:ring-amber-500 rounded-xl px-3 py-2 text-sm text-slate-800 outline-none">
+                            <option value="雨天中止">雨でお休み（雨天中止）</option>
+                            <option value="大会開催">大会があった時（大会開催）</option>
+                            <option value="年末年始">年末年始のお休み</option>
+                            <option value="その他">その他（臨時休講など）</option>
+                        </select>
+                    </div>
+                    <!-- Course Filter -->
+                    <div>
+                        <label class="block text-xs font-bold text-amber-800 mb-1.5">対象コース選択</label>
+                        <select id="bulk-transfer-course" class="w-full bg-white border border-amber-200 focus:ring-2 focus:ring-amber-500 rounded-xl px-3 py-2 text-sm text-slate-800 outline-none">
+                            <option value="all">全員（登録されている全生徒）</option>
+                            <!-- Rest of course options dynamically populated -->
+                        </select>
+                    </div>
+                    <!-- Target Month -->
+                    <div>
+                        <label class="block text-xs font-bold text-amber-800 mb-1.5">付与対象月（有効期限の起点）</label>
+                        <select id="bulk-transfer-month" class="w-full bg-white border border-amber-200 focus:ring-2 focus:ring-amber-500 rounded-xl px-3 py-2 text-sm text-slate-800 outline-none">
+                            <!-- Populated with recent months dynamically -->
+                        </select>
+                    </div>
+                    <!-- Action Button -->
+                    <div>
+                        <button onclick="applyBulkTransfer()" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 px-4 rounded-xl text-sm transition-colors flex items-center justify-center shadow-sm">
+                            <i class="fa-solid fa-plus-circle mr-2"></i>対象者全員に振替+1回
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Split Layout: Left Form, Right List -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                <!-- Left Column: Add / Edit Student Form -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 h-fit space-y-5 lg:sticky lg:top-24">
+                    <div class="flex items-center justify-between">
+                        <h3 id="form-student-title" class="font-bold text-slate-800 text-lg">
+                            <i class="fa-solid fa-user-plus mr-2 text-indigo-600"></i>生徒の新規登録
+                        </h3>
+                        <button onclick="resetStudentForm()" id="btn-cancel-edit" class="hidden text-xs text-slate-400 hover:text-rose-600 font-bold">
+                            キャンセル
+                        </button>
+                    </div>
+
+                    <form id="student-form" onsubmit="handleStudentFormSubmit(event)" class="space-y-4">
+                        <input type="hidden" id="student-edit-id" value="">
+                        
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1 uppercase">氏名 <span class="text-rose-500">*</span></label>
+                            <input type="text" id="student-name" required placeholder="陸上 太郎" class="w-full bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-xl px-4 py-2.5 text-slate-800 text-sm outline-none transition-all">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1 uppercase">ふりがな <span class="text-rose-500">*</span></label>
+                            <input type="text" id="student-yomi" required placeholder="りくじょう たろう" class="w-full bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-xl px-4 py-2.5 text-slate-800 text-sm outline-none transition-all">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1 uppercase">初期振替残回数</label>
+                            <input type="number" id="student-initial-transfers" min="0" value="0" class="w-full bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-xl px-4 py-2.5 text-slate-800 text-sm outline-none transition-all">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-2 uppercase">所属コース (複数選択可) <span class="text-rose-500">*</span></label>
+                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 max-h-48 overflow-y-auto space-y-2" id="student-courses-checkboxes">
+                                <!-- Dynamic check list -->
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1 uppercase">連絡先 / メモ</label>
+                            <textarea id="student-memo" placeholder="保護者連絡先や特記事項..." rows="3" class="w-full bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-xl px-4 py-2 text-slate-800 text-sm outline-none transition-all resize-none"></textarea>
+                        </div>
+
+                        <button type="submit" id="btn-student-submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl text-sm transition-colors duration-200 shadow-sm">
+                            登録する
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Right Column: Registered Students List -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 lg:col-span-2 space-y-4">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-lg">登録生徒・振替管理一覧</h3>
+                            <p class="text-xs text-slate-400" id="student-count-summary">総生徒数: 0名</p>
+                        </div>
+                        <div class="flex items-center gap-2 max-w-sm w-full">
+                            <div class="relative w-full">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                                </span>
+                                <input type="text" id="student-list-search" oninput="renderStudents()" placeholder="生徒名で一覧検索..." class="w-full bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-xl pl-9 pr-4 py-2 text-slate-800 text-xs outline-none transition-all">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-100">
+                            <thead>
+                                <tr class="text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                                    <th class="pb-3 w-1/4">氏名 (ふりがな)</th>
+                                    <th class="pb-3 w-1/4">振替保有回数</th>
+                                    <th class="pb-3 w-1/3">所属コース</th>
+                                    <th class="pb-3 w-1/6 text-right">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="students-table-body" class="divide-y divide-slate-100">
+                                <!-- Populate Dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div id="no-students-list" class="hidden text-center py-12">
+                        <i class="fa-solid fa-users-slash text-slate-300 text-4xl mb-3"></i>
+                        <p class="text-sm text-slate-400">生徒が登録されていません。左のフォームから追加してください。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- SETTINGS & DATA TAB -->
+        <!-- ========================================== -->
+        <section id="tab-settings" class="tab-content space-y-6 hidden">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Backup and Restore -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
+                    <h3 class="font-bold text-slate-800 text-lg">
+                        <i class="fa-solid fa-database mr-2 text-indigo-600"></i>データの保存とインポート
+                    </h3>
+                    <p class="text-xs text-slate-400">
+                        アプリデータはお使いのブラウザに保存されています。異なる端末への移行やバックアップのためにJSON形式で書き出し・読み込みが可能です。
+                    </p>
+                    <div class="flex flex-col gap-2 pt-2">
+                        <button onclick="exportDataJSON()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition-colors flex items-center justify-center">
+                            <i class="fa-solid fa-download mr-2"></i>バックアップ用ファイルをダウンロード (.json)
+                        </button>
+                        <div class="relative">
+                            <input type="file" id="import-file" onchange="importDataJSON(event)" accept=".json" class="hidden">
+                            <label for="import-file" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-4 rounded-xl text-sm cursor-pointer transition-colors flex items-center justify-center">
+                                <i class="fa-solid fa-upload mr-2"></i>バックアップからデータを復元 (.json)
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CSV Export -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
+                    <h3 class="font-bold text-slate-800 text-lg">
+                        <i class="fa-solid fa-file-csv mr-2 text-emerald-600"></i>CSVエクスポート (Excel用)
+                    </h3>
+                    <p class="text-xs text-slate-400">
+                        出席記録をCSVファイルに書き出します。期間の絞り込みなどは行わず、記録されている全出欠データを出力します。
+                    </p>
+                    <div class="pt-2">
+                        <button onclick="exportAttendanceCSV()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition-colors flex items-center justify-center">
+                            <i class="fa-solid fa-file-excel mr-2"></i>出欠記録をCSVとしてダウンロード
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Reset Options -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4 md:col-span-2">
+                    <h3 class="font-bold text-rose-600 text-lg">
+                        <i class="fa-solid fa-triangle-exclamation mr-2"></i>管理者ツール (データ初期化)
+                    </h3>
+                    <p class="text-xs text-slate-400">
+                        登録されたすべての出欠データや生徒データを初期状態に戻します。この操作は取り消せません。
+                    </p>
+                    <div class="flex flex-wrap items-center gap-3 pt-2">
+                        <button onclick="confirmResetData('demo')" class="bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold py-2 px-4 rounded-xl text-xs transition-colors">
+                            デモデータを再読み込み
+                        </button>
+                        <button onclick="confirmResetData('clear')" class="bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold py-2 px-4 rounded-xl text-xs transition-colors">
+                            全てのデータを消去して初期化
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Custom Modal for Delete Confirmation -->
+    <div id="delete-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-6 rounded-2xl max-w-sm w-full mx-4 shadow-2xl space-y-4">
+            <div class="text-center">
+                <div class="bg-rose-100 text-rose-600 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <i class="fa-solid fa-trash-can text-xl"></i>
+                </div>
+                <h4 class="font-bold text-slate-800 text-lg">生徒を削除しますか？</h4>
+                <p class="text-xs text-slate-400 mt-1">この生徒を削除すると、紐づくすべての過去の出欠記録からも履歴が消去されます。この操作は元に戻せません。</p>
+            </div>
+            <div class="flex space-x-3">
+                <button onclick="closeDeleteModal()" class="w-1/2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 rounded-xl text-xs transition-colors">
+                    キャンセル
+                </button>
+                <button id="btn-confirm-delete" class="w-1/2 bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 rounded-xl text-xs transition-colors">
+                    削除する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Dialog for System Modals -->
+    <div id="custom-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-6 rounded-2xl max-w-sm w-full mx-4 shadow-2xl space-y-4">
+            <div class="text-center" id="custom-modal-content">
+                <!-- Injected dynamically -->
+            </div>
+            <div class="flex space-x-3" id="custom-modal-actions">
+                <!-- Injected dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // -------------------------------------------------------------------------
+        // Core Constants and Configuration
+        // -------------------------------------------------------------------------
+        const COURSES = [
+            "月曜Aコース",
+            "月曜中学生コース",
+            "火曜Aコース",
+            "火曜Bコース",
+            "水曜Aコース",
+            "水曜中学生コース",
+            "木曜Aコース",
+            "木曜Bコース",
+            "金曜Aコース",
+            "金曜Bコース",
+            "土曜専門コースA",
+            "土曜専門コースB"
+        ];
+
+        // -------------------------------------------------------------------------
+        // App State Management
+        // -------------------------------------------------------------------------
+        let state = {
+            students: [],     // Array of student objects: { id, name, yomi, courses: [], memo, transfers, transfersByMonth: {} }
+            attendance: {},   // Map of attendance keys "YYYY-MM-DD:course" to { studentId: { status, useTransfer, grantTransfer, memo } }
+            unsavedChanges: false,
+            referenceMonth: "2026-06" // シミュレーション日付（デフォルト：2026年6月）
+        };
+
+        let currentTab = 'dashboard';
+        let deleteStudentIdTarget = null;
+        let chartInstance = null;
+
+        // -------------------------------------------------------------------------
+        // Mock Data Generation for rich Demo Experience
+        // -------------------------------------------------------------------------
+        const MOCK_STUDENTS = [
+            // 田中 咲希さんは、2月分が2回、5月分が2回残っています。6月1日になると2月分(2回)が自動消滅します。
+            { id: "stud-1", name: "佐藤 陸", yomi: "さとう りく", courses: ["月曜Aコース", "水曜Aコース"], memo: "幅跳びが得意", transfers: 2, transfersByMonth: { "2026-02": 1, "2026-03": 1 } },
+            { id: "stud-2", name: "鈴木 結衣", yomi: "すずき ゆい", courses: ["月曜Aコース", "金曜Aコース"], memo: "", transfers: 0, transfersByMonth: {} },
+            { id: "stud-3", name: "高橋 翔太", yomi: "たかはし しょうた", courses: ["月曜中学生コース", "水曜中学生コース"], memo: "ハードル走中心", transfers: 1, transfersByMonth: { "2026-04": 1 } },
+            { id: "stud-4", name: "田中 咲希", yomi: "たなか さき", courses: ["火曜Aコース", "木曜Aコース"], memo: "", transfers: 4, transfersByMonth: { "2026-02": 2, "2026-05": 2 } },
+            { id: "stud-5", name: "渡辺 大輝", yomi: "わたなべ だいき", courses: ["火曜Bコース", "木曜Bコース", "土曜専門コースA"], memo: "長距離", transfers: 0, transfersByMonth: {} },
+            { id: "stud-6", name: "伊藤 美羽", yomi: "いとう みう", courses: ["金曜Bコース", "土曜専門コースA", "土曜専門コースB"], memo: "短距離100mエース", transfers: 3, transfersByMonth: { "2026-03": 1, "2026-04": 1, "2026-05": 1 } },
+            { id: "stud-7", name: "中村 健太", yomi: "なかむら けんた", courses: ["月曜中学生コース", "金曜Aコース"], memo: "", transfers: 1, transfersByMonth: { "2026-05": 1 } },
+            { id: "stud-8", name: "小林 凜", yomi: "こばやし りん", courses: ["水曜中学生コース", "土曜専門コースA", "土曜専門コースB"], memo: "砲丸投げ特化", transfers: 0, transfersByMonth: {} },
+            { id: "stud-9", name: "加藤 悠人", yomi: "かとう ゆうと", courses: ["木曜Bコース", "金曜Bコース"], memo: "", transfers: 2, transfersByMonth: { "2026-04": 2 } },
+            { id: "stud-10", name: "吉田 さくら", yomi: "よしだ さくら", courses: ["水曜Aコース", "金曜Aコース"], memo: "走高跳", transfers: 0, transfersByMonth: {} }
+        ];
+
+        // Generate past attendance records
+        function generateMockAttendance() {
+            const mockAttendance = {};
+            const today = new Date();
+            
+            for (let i = 1; i <= 5; i++) {
+                const pastDate = new Date();
+                pastDate.setDate(today.getDate() - i);
+                const dateStr = pastDate.toISOString().split('T')[0];
+                
+                COURSES.forEach(course => {
+                    const eligibleStudents = MOCK_STUDENTS.filter(s => s.courses.includes(course));
+                    if (eligibleStudents.length === 0) return;
+
+                    const key = `${dateStr}:${course}`;
+                    mockAttendance[key] = {};
+                    
+                    eligibleStudents.forEach(student => {
+                        const roll = Math.random();
+                        let status = "出席";
+                        let useTransfer = false;
+                        let grantTransfer = false;
+
+                        if (roll < 0.15) {
+                            status = "欠席";
+                            if (Math.random() < 0.5) {
+                                grantTransfer = true;
+                            }
+                        } else if (roll < 0.25 && student.transfers > 0) {
+                            status = "出席";
+                            useTransfer = true;
+                        }
+                        
+                        mockAttendance[key][student.id] = {
+                            status: status,
+                            useTransfer: useTransfer,
+                            grantTransfer: grantTransfer,
+                            memo: useTransfer ? "振替制度を利用して出席" : (grantTransfer ? "事前連絡あり（振替+1）" : "")
+                        };
+                    });
+                });
+            }
+            return mockAttendance;
+        }
+
+        // -------------------------------------------------------------------------
+        // 振替有効期限（3ヶ月）のクリーンアップ＆再計算ロジック
+        // -------------------------------------------------------------------------
+        function getMonthDifference(ym1, ym2) {
+            const [y1, m1] = ym1.split('-').map(Number);
+            const [y2, m2] = ym2.split('-').map(Number);
+            return (y1 - y2) * 12 + (m1 - m2);
+        }
+
+        function getRelativeYearMonth(ym, offset) {
+            const [y, m] = ym.split('-').map(Number);
+            let targetM = m + offset;
+            let targetY = y;
+            while (targetM <= 0) {
+                targetM += 12;
+                targetY -= 1;
+            }
+            while (targetM > 12) {
+                targetM -= 12;
+                targetY += 1;
+            }
+            return `${targetY}-${String(targetM).padStart(2, '0')}`;
+        }
+
+        function formatYearMonthJP(ym) {
+            if (!ym) return '';
+            const [y, m] = ym.split('-');
+            return `${y}年${Number(m)}月`;
+        }
+
+        // 基準月に基づき、3ヶ月以上前の古い振替を消滅させて総数を再計算する
+        function processExpirationsAndRecalculate(silent = false) {
+            const refYM = state.referenceMonth;
+            let totalExpiredCount = 0;
+            let expiredDetails = [];
+
+            state.students.forEach(student => {
+                if (!student.transfersByMonth) {
+                    student.transfersByMonth = {};
+                    // 後方互換性：既存レコードがあれば現在の基準月分として一時的に格納
+                    student.transfersByMonth[refYM] = student.transfers || 0;
+                }
+
+                let studentExpired = 0;
+                Object.keys(student.transfersByMonth).forEach(ym => {
+                    const diff = getMonthDifference(refYM, ym);
+                    if (diff > 3) { // 基準月が 2026-06 の場合、2026-02 は 4ヶ月差なので期限切れ消滅
+                        studentExpired += student.transfersByMonth[ym];
+                        delete student.transfersByMonth[ym];
+                    }
+                });
+
+                if (studentExpired > 0) {
+                    totalExpiredCount += studentExpired;
+                    expiredDetails.push(`${student.name}さん: ${studentExpired}回分 消滅 (${formatYearMonthJP(refYM)}1日現在で期限切れ)`);
+                }
+
+                // 期限内の振替総数を再計算（過去0〜3ヶ月の合計）
+                let validTotal = 0;
+                for (let i = 0; i <= 3; i++) {
+                    const ym = getRelativeYearMonth(refYM, -i);
+                    validTotal += (student.transfersByMonth[ym] || 0);
+                }
+                student.transfers = Math.max(0, validTotal);
+            });
+
+            if (totalExpiredCount > 0 && !silent) {
+                localStorage.setItem('track_club_students', JSON.stringify(state.students));
+                
+                // 消滅結果を視覚的にユーザーにモーダル通知
+                showModal(
+                    '⚠️ 振替有効期限切れの消滅処理', 
+                    `<div class="text-left space-y-2">
+                        <p class="text-xs text-slate-500 leading-relaxed">
+                            ルールに基づき、基準月が <strong class="text-indigo-600 font-bold">${formatYearMonthJP(refYM)}</strong> になったため、3ヶ月前の月末（2月以前）を経過した以下の振替残が自動消滅しました。
+                        </p>
+                        <div class="bg-rose-50 border border-rose-100 p-3 rounded-xl max-h-40 overflow-y-auto text-xs text-rose-700 font-medium space-y-1">
+                            ${expiredDetails.map(d => `<div><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>${d}</div>`).join('')}
+                        </div>
+                        <p class="text-[10px] text-slate-400">※消滅した分は生徒一覧からも差し引かれています。</p>
+                    </div>`, 
+                    [
+                        {
+                            text: '確認しました',
+                            class: 'bg-indigo-600 hover:bg-indigo-700 text-white',
+                            action: function() { closeModal('custom-modal'); }
+                        }
+                    ]
+                );
+            }
+        }
+
+        // 管理基準月がユーザーによって手動変更された時のハンドラー
+        function changeReferenceMonth(value) {
+            state.referenceMonth = value;
+            processExpirationsAndRecalculate(false);
+            populateBulkMonthOptions();
+            
+            // 画面を再描画
+            if (currentTab === 'dashboard') {
+                renderDashboard();
+            } else if (currentTab === 'attendance') {
+                loadAttendanceList();
+            } else if (currentTab === 'students') {
+                renderStudents();
+            }
+            showToast(`管理基準月を ${formatYearMonthJP(value)} に変更しました。`);
+        }
+
+        // -------------------------------------------------------------------------
+        // App Load and Initiation
+        // -------------------------------------------------------------------------
+        window.onload = function() {
+            loadStoredData();
+            initializeUI();
+            updateUnsavedWarning();
+            
+            switchTab('dashboard');
+        };
+
+        function loadStoredData() {
+            const storedStudents = localStorage.getItem('track_club_students');
+            const storedAttendance = localStorage.getItem('track_club_attendance');
+
+            if (storedStudents) {
+                state.students = JSON.parse(storedStudents);
+                // 後方互換性＆月別マップデータの安全な確保
+                state.students.forEach(s => {
+                    if (s.transfers === undefined) s.transfers = 0;
+                    if (!s.transfersByMonth) {
+                        s.transfersByMonth = {};
+                        s.transfersByMonth[state.referenceMonth] = s.transfers;
+                    }
+                });
+            } else {
+                state.students = MOCK_STUDENTS;
+                localStorage.setItem('track_club_students', JSON.stringify(state.students));
+            }
+
+            if (storedAttendance) {
+                state.attendance = JSON.parse(storedAttendance);
+            } else {
+                state.attendance = generateMockAttendance();
+                localStorage.setItem('track_club_attendance', JSON.stringify(state.attendance));
+            }
+
+            // ロード完了時に初回期限切れチェック（サイレント実行）
+            processExpirationsAndRecalculate(false);
+        }
+
+        function initializeUI() {
+            const todayStr = new Date().toISOString().split('T')[0];
+            document.getElementById('attendance-date').value = todayStr;
+
+            populateCourseOptions();
+            populateBulkMonthOptions();
+            renderStudents();
+            renderDashboard();
+        }
+
+        function populateCourseOptions() {
+            const select = document.getElementById('attendance-course');
+            const bulkSelect = document.getElementById('bulk-transfer-course');
+            const checkboxesContainer = document.getElementById('student-courses-checkboxes');
+            
+            select.innerHTML = '';
+            checkboxesContainer.innerHTML = '';
+            bulkSelect.innerHTML = '<option value="all">全員（登録されている全生徒）</option>';
+
+            COURSES.forEach((course, index) => {
+                const option = document.createElement('option');
+                option.value = course;
+                option.textContent = course;
+                select.appendChild(option);
+
+                const bulkOption = document.createElement('option');
+                bulkOption.value = course;
+                bulkOption.textContent = course;
+                bulkSelect.appendChild(bulkOption);
+
+                const checkDiv = document.createElement('div');
+                checkDiv.className = "flex items-center space-x-2 p-1 hover:bg-slate-100 rounded-lg transition-colors";
+                checkDiv.innerHTML = `
+                    <input type="checkbox" name="courses" value="${course}" id="chk-course-${index}" class="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4">
+                    <label for="chk-course-${index}" class="text-xs font-semibold text-slate-700 cursor-pointer w-full select-none">${course}</label>
+                `;
+                checkboxesContainer.appendChild(checkDiv);
+            });
+        }
+
+        // 一括付与パネルの「付与対象月」候補を、基準月から過去2ヶ月に渡って生成
+        function populateBulkMonthOptions() {
+            const bulkMonthSelect = document.getElementById('bulk-transfer-month');
+            if (!bulkMonthSelect) return;
+            bulkMonthSelect.innerHTML = '';
+            
+            const refYM = state.referenceMonth;
+            for (let i = 0; i >= -2; i--) {
+                const ym = getRelativeYearMonth(refYM, i);
+                const option = document.createElement('option');
+                option.value = ym;
+                option.textContent = `${formatYearMonthJP(ym)} 分として付与（有効期限あり）`;
+                if (i === 0) option.selected = true;
+                bulkMonthSelect.appendChild(option);
+            }
+        }
+
+        // -------------------------------------------------------------------------
+        // Tab Navigation
+        // -------------------------------------------------------------------------
+        function switchTab(tabId) {
+            if (state.unsavedChanges && currentTab === 'attendance' && tabId !== 'attendance') {
+                showModal('保存されていない変更', '出欠登録の編集内容が保存されていません。移動してよろしいですか？', [
+                    {
+                        text: '残って保存',
+                        class: 'bg-indigo-600 hover:bg-indigo-700 text-white',
+                        action: function() { closeModal('custom-modal'); }
+                    },
+                    {
+                        text: '保存せず移動',
+                        class: 'bg-slate-100 hover:bg-slate-200 text-slate-700',
+                        action: function() {
+                            state.unsavedChanges = false;
+                            updateUnsavedWarning();
+                            closeModal('custom-modal');
+                            executeTabSwitch(tabId);
+                        }
+                    }
+                ]);
+            } else {
+                executeTabSwitch(tabId);
+            }
+        }
+
+        function executeTabSwitch(tabId) {
+            currentTab = tabId;
+
+            document.querySelectorAll('.tab-content').forEach(section => {
+                section.classList.add('hidden');
+            });
+
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.className = "tab-btn px-4 py-2 rounded-lg text-sm font-medium transition-all duration-150 text-indigo-100 hover:bg-white/5 hover:text-white";
+            });
+            const activeDesktopBtn = document.getElementById(`nav-${tabId}`);
+            if (activeDesktopBtn) {
+                activeDesktopBtn.className = "tab-btn px-4 py-2 rounded-lg text-sm font-medium transition-all duration-150 bg-white/10 text-white shadow-sm";
+            }
+
+            document.querySelectorAll('.mobile-tab-btn').forEach(btn => {
+                btn.className = "mobile-tab-btn flex flex-col items-center justify-center text-xs font-semibold text-slate-400";
+            });
+            const activeMobileBtn = document.getElementById(`mobile-nav-${tabId}`);
+            if (activeMobileBtn) {
+                activeMobileBtn.className = "mobile-tab-btn flex flex-col items-center justify-center text-xs font-semibold text-indigo-600";
+            }
+
+            if (tabId === 'dashboard') {
+                renderDashboard();
+            } else if (tabId === 'attendance') {
+                loadAttendanceList();
+            } else if (tabId === 'students') {
+                renderStudents();
+            }
+        }
+
+        // -------------------------------------------------------------------------
+        // Toast Notifications helper
+        // -------------------------------------------------------------------------
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-msg');
+            const toastIcon = document.getElementById('toast-icon');
+
+            toastMsg.textContent = message;
+            
+            if (type === 'success') {
+                toastIcon.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+                toastIcon.className = "text-emerald-400 text-lg";
+            } else if (type === 'warning') {
+                toastIcon.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+                toastIcon.className = "text-amber-400 text-lg";
+            } else {
+                toastIcon.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i>';
+                toastIcon.className = "text-rose-400 text-lg";
+            }
+
+            toast.className = "fixed bottom-20 md:bottom-5 right-5 z-50 transform translate-y-0 opacity-100 transition-all duration-300 ease-out flex items-center bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-2xl space-x-3 pointer-events-none";
+            
+            setTimeout(() => {
+                toast.className = "fixed bottom-20 md:bottom-5 right-5 z-50 transform translate-y-10 opacity-0 transition-all duration-300 ease-out flex items-center bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-2xl space-x-3 pointer-events-none";
+            }, 3000);
+        }
+
+        // -------------------------------------------------------------------------
+        // CUSTOM MODALS HANDLERS
+        // -------------------------------------------------------------------------
+        function showModal(title, message, actions) {
+            const modal = document.getElementById('custom-modal');
+            const content = document.getElementById('custom-modal-content');
+            const actionsContainer = document.getElementById('custom-modal-actions');
+
+            content.innerHTML = `
+                <h4 class="font-bold text-slate-800 text-lg">${title}</h4>
+                <div class="text-xs text-slate-400 mt-2">${message}</div>
+            `;
+
+            actionsContainer.innerHTML = '';
+            actions.forEach(action => {
+                const btn = document.createElement('button');
+                btn.className = `w-full py-2 rounded-xl text-xs font-bold transition-colors ${action.class}`;
+                btn.textContent = action.text;
+                btn.onclick = action.action;
+                actionsContainer.appendChild(btn);
+            });
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        // =========================================================================
+        // DASHBOARD COMPUTATIONS & GRAPHING
+        // =========================================================================
+        function renderDashboard() {
+            document.getElementById('stat-total-students').textContent = state.students.length;
+
+            const todayStr = new Date().toISOString().split('T')[0];
+            let todayCount = 0;
+            COURSES.forEach(course => {
+                const key = `${todayStr}:${course}`;
+                if (state.attendance[key]) {
+                    todayCount += Object.keys(state.attendance[key]).length;
+                }
+            });
+            document.getElementById('stat-today-records').textContent = todayCount + " 件";
+
+            let totalAttends = 0;
+            let totalOpportunities = 0;
+
+            const courseAttendanceRates = {};
+            COURSES.forEach(course => {
+                courseAttendanceRates[course] = { present: 0, total: 0 };
+            });
+
+            Object.keys(state.attendance).forEach(key => {
+                const [date, course] = key.split(':');
+                const studentsData = state.attendance[key];
+                
+                Object.keys(studentsData).forEach(studId => {
+                    const record = studentsData[studId];
+                    const isPresent = record.status === "出席";
+                    
+                    if (courseAttendanceRates[course]) {
+                        courseAttendanceRates[course].total++;
+                        if (isPresent) courseAttendanceRates[course].present++;
+                    }
+
+                    totalOpportunities++;
+                    if (isPresent) totalAttends++;
+                });
+            });
+
+            const avgAttendance = totalOpportunities > 0 ? Math.round((totalAttends / totalOpportunities) * 100) : 0;
+            document.getElementById('stat-avg-attendance').textContent = avgAttendance + "%";
+
+            const quickLinksContainer = document.getElementById('course-quick-links');
+            quickLinksContainer.innerHTML = '';
+
+            COURSES.forEach(course => {
+                const inCourseCount = state.students.filter(s => s.courses.includes(course)).length;
+                
+                const card = document.createElement('button');
+                card.onclick = () => {
+                    document.getElementById('attendance-course').value = course;
+                    switchTab('attendance');
+                };
+                card.className = "p-3 bg-slate-50 border border-slate-100 hover:border-indigo-300 hover:bg-indigo-50/50 rounded-xl text-left transition-all duration-200 group flex flex-col justify-between";
+                card.innerHTML = `
+                    <div class="space-y-1">
+                        <span class="text-[10px] bg-slate-200 group-hover:bg-indigo-200 group-hover:text-indigo-800 text-slate-600 font-bold px-1.5 py-0.5 rounded">
+                            ${inCourseCount}名所属
+                        </span>
+                        <h4 class="text-xs font-bold text-slate-700 leading-tight group-hover:text-indigo-900 truncate">${course}</h4>
+                    </div>
+                    <div class="flex items-center justify-between mt-3 text-[10px] text-slate-400">
+                        <span>出欠記録へ</span>
+                        <i class="fa-solid fa-chevron-right text-[8px] transform group-hover:translate-x-0.5 transition-transform"></i>
+                    </div>
+                `;
+                quickLinksContainer.appendChild(card);
+            });
+
+            const labels = COURSES.map(c => c.replace("コース", ""));
+            const ratesData = COURSES.map(course => {
+                const data = courseAttendanceRates[course];
+                return data.total > 0 ? Math.round((data.present / data.total) * 100) : 0;
+            });
+
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            const ctx = document.getElementById('courseChart').getContext('2d');
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '平均出席率 (%)',
+                        data: ratesData,
+                        backgroundColor: ratesData.map(rate => {
+                            if (rate >= 90) return 'rgba(16, 185, 129, 0.75)';
+                            if (rate >= 75) return 'rgba(79, 70, 229, 0.75)';
+                            if (rate > 0) return 'rgba(245, 158, 11, 0.75)';
+                            return 'rgba(226, 232, 240, 1)';
+                        }),
+                        borderColor: ratesData.map(rate => {
+                            if (rate >= 90) return 'rgb(16, 185, 129)';
+                            if (rate >= 75) return 'rgb(79, 70, 229)';
+                            if (rate > 0) return 'rgb(245, 158, 11)';
+                            return 'rgb(203, 213, 225)';
+                        }),
+                        borderWidth: 1.5,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            min: 0,
+                            max: 100,
+                            ticks: {
+                                callback: value => value + "%",
+                                color: '#94a3b8',
+                                font: { size: 10 }
+                            },
+                            grid: { color: '#f1f5f9' }
+                        },
+                        x: {
+                            ticks: {
+                                color: '#64748b',
+                                font: { size: 9 },
+                                maxRotation: 45,
+                                minRotation: 45
+                            },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+
+            renderRecentActivities();
+        }
+
+        function renderRecentActivities() {
+            const list = document.getElementById('recent-activities-list');
+            list.innerHTML = '';
+
+            const keys = Object.keys(state.attendance).sort().reverse().slice(0, 4);
+
+            if (keys.length === 0) {
+                list.innerHTML = `
+                    <p class="text-slate-400 text-center py-10 text-xs">出欠データがまだ登録されていません。</p>
+                `;
+                return;
+            }
+
+            keys.forEach(key => {
+                const [date, course] = key.split(':');
+                const records = state.attendance[key];
+                
+                const totalStudents = Object.keys(records).length;
+                let presentCount = 0;
+                Object.values(records).forEach(rec => {
+                    if (rec.status === "出席") presentCount++;
+                });
+
+                const rate = totalStudents > 0 ? Math.round((presentCount / totalStudents) * 100) : 0;
+
+                const div = document.createElement('div');
+                div.className = "flex items-start justify-between p-3 bg-slate-50 border border-slate-100 rounded-xl hover:bg-slate-100/50 transition-colors";
+                div.innerHTML = `
+                    <div class="space-y-0.5">
+                        <h4 class="text-xs font-bold text-slate-700">${course}</h4>
+                        <div class="flex items-center space-x-2 text-[10px] text-slate-400">
+                            <span>${date}</span>
+                            <span>•</span>
+                            <span>記録: ${totalStudents}名</span>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs font-bold ${rate >= 90 ? 'text-emerald-600' : rate >= 70 ? 'text-indigo-600' : 'text-slate-500'}">${rate}% 出席</span>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        // =========================================================================
+        // ATTENDANCE TAB IMPLEMENTATION
+        // =========================================================================
+        let tempAttendanceState = {};
+
+        function loadAttendanceList() {
+            const date = document.getElementById('attendance-date').value;
+            const course = document.getElementById('attendance-course').value;
+
+            if (!date || !course) return;
+
+            tempAttendanceState = {};
+            state.unsavedChanges = false;
+            updateUnsavedWarning();
+
+            document.getElementById('active-course-tag').textContent = course;
+            document.getElementById('active-date-tag').textContent = formatJapaneseDate(date);
+
+            const dbKey = `${date}:${course}`;
+            const existingAttendance = state.attendance[dbKey] || {};
+
+            const eligibleStudents = state.students.filter(student => student.courses.includes(course));
+            
+            if (eligibleStudents.length === 0) {
+                document.getElementById('attendance-students-body').innerHTML = '';
+                document.getElementById('no-students-warning').classList.remove('hidden');
+                return;
+            }
+            document.getElementById('no-students-warning').classList.add('hidden');
+
+            eligibleStudents.forEach(student => {
+                if (existingAttendance[student.id]) {
+                    tempAttendanceState[student.id] = {
+                        status: existingAttendance[student.id].status,
+                        useTransfer: !!existingAttendance[student.id].useTransfer,
+                        grantTransfer: !!existingAttendance[student.id].grantTransfer,
+                        memo: existingAttendance[student.id].memo || ''
+                    };
+                } else {
+                    tempAttendanceState[student.id] = {
+                        status: '', 
+                        useTransfer: false,
+                        grantTransfer: false,
+                        memo: ''
+                    };
+                }
+            });
+
+            renderAttendanceTable(eligibleStudents);
+        }
+
+        function filterAttendanceList() {
+            const course = document.getElementById('attendance-course').value;
+            const eligibleStudents = state.students.filter(student => student.courses.includes(course));
+            renderAttendanceTable(eligibleStudents);
+        }
+
+        function renderAttendanceTable(studentsList) {
+            const searchVal = document.getElementById('attendance-search').value.toLowerCase().trim();
+            const body = document.getElementById('attendance-students-body');
+            body.innerHTML = '';
+
+            const filtered = studentsList.filter(student => {
+                return student.name.toLowerCase().includes(searchVal) || 
+                       student.yomi.toLowerCase().includes(searchVal);
+            });
+
+            if (filtered.length === 0) {
+                body.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-8 text-center text-xs text-slate-400">一致する生徒が見つかりません。</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            filtered.forEach((student, index) => {
+                const record = tempAttendanceState[student.id] || { status: '', useTransfer: false, grantTransfer: false, memo: '' };
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50/50 transition-colors";
+                
+                const currentBalance = student.transfers || 0;
+
+                tr.innerHTML = `
+                    <td class="py-3.5 text-xs text-slate-400 font-medium">${index + 1}</td>
+                    <td class="py-3.5">
+                        <p class="font-bold text-slate-800 text-sm leading-tight">${student.name}</p>
+                        <p class="text-[10px] text-slate-400">${student.yomi}</p>
+                    </td>
+                    <td class="py-3.5">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold ${currentBalance > 0 ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-400'}">
+                            ${currentBalance} 回
+                        </span>
+                    </td>
+                    <td class="py-3.5">
+                        <div class="flex items-center space-x-1">
+                            <button onclick="setAttendanceStatus('${student.id}', '出席')" class="btn-status-toggle px-3 py-1.5 text-xs font-bold rounded-lg border transition-all duration-150 ${record.status === '出席' ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'}" id="btn-status-${student.id}-attend">出席</button>
+                            <button onclick="setAttendanceStatus('${student.id}', '欠席')" class="btn-status-toggle px-3 py-1.5 text-xs font-bold rounded-lg border transition-all duration-150 ${record.status === '欠席' ? 'bg-rose-500 text-white border-rose-500 shadow-sm' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'}" id="btn-status-${student.id}-absent">欠席</button>
+                        </div>
+                    </td>
+                    <td class="py-3.5">
+                        <div class="flex flex-col space-y-1" id="transfer-controls-${student.id}">
+                            <label class="flex items-center space-x-1.5 text-xs cursor-pointer ${record.status !== '出席' ? 'opacity-30 pointer-events-none' : ''}">
+                                <input type="checkbox" onchange="toggleTransferOption('${student.id}', 'useTransfer', this.checked)" ${record.useTransfer ? 'checked' : ''} class="rounded text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5">
+                                <span class="text-slate-600 font-medium">振替出席（残数を1消費）</span>
+                            </label>
+                            <label class="flex items-center space-x-1.5 text-xs cursor-pointer ${record.status !== '欠席' ? 'opacity-30 pointer-events-none' : ''}">
+                                <input type="checkbox" onchange="toggleTransferOption('${student.id}', 'grantTransfer', this.checked)" ${record.grantTransfer ? 'checked' : ''} class="rounded text-amber-600 focus:ring-amber-500 h-3.5 w-3.5">
+                                <span class="text-slate-600 font-medium">前日連絡あり（振替+1付与）</span>
+                            </label>
+                        </div>
+                    </td>
+                    <td class="py-3.5 max-w-[200px]">
+                        <input type="text" value="${record.memo || ''}" onchange="setAttendanceMemo('${student.id}', this.value)" placeholder="メモを入力..." class="w-full bg-slate-50 border border-slate-200 focus:border-indigo-400 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 outline-none transition-all">
+                    </td>
+                `;
+                body.appendChild(tr);
+            });
+        }
+
+        function setAttendanceStatus(studentId, status) {
+            if (!tempAttendanceState[studentId]) {
+                tempAttendanceState[studentId] = { status: '', useTransfer: false, grantTransfer: false, memo: '' };
+            }
+
+            tempAttendanceState[studentId].status = status;
+            
+            if (status === '出席') {
+                tempAttendanceState[studentId].grantTransfer = false;
+            } else if (status === '欠席') {
+                tempAttendanceState[studentId].useTransfer = false;
+            }
+
+            state.unsavedChanges = true;
+            updateUnsavedWarning();
+
+            const btnAttend = document.getElementById(`btn-status-${studentId}-attend`);
+            const btnAbsent = document.getElementById(`btn-status-${studentId}-absent`);
+
+            if (status === '出席') {
+                btnAttend.className = "btn-status-toggle px-3 py-1.5 text-xs font-bold rounded-lg border transition-all duration-150 bg-emerald-500 text-white border-emerald-500 shadow-sm";
+                btnAbsent.className = "btn-status-toggle px-3 py-1.5 text-xs font-bold rounded-lg border transition-all duration-150 bg-white text-slate-500 border-slate-200 hover:bg-slate-100";
+            } else {
+                btnAttend.className = "btn-status-toggle px-3 py-1.5 text-xs font-bold rounded-lg border transition-all duration-150 bg-white text-slate-500 border-slate-200 hover:bg-slate-100";
+                btnAbsent.className = "btn-status-toggle px-3 py-1.5 text-xs font-bold rounded-lg border transition-all duration-150 bg-rose-500 text-white border-rose-500 shadow-sm";
+            }
+
+            const course = document.getElementById('attendance-course').value;
+            const eligibleStudents = state.students.filter(student => student.courses.includes(course));
+            renderAttendanceTable(eligibleStudents);
+        }
+
+        function toggleTransferOption(studentId, field, checked) {
+            if (!tempAttendanceState[studentId]) {
+                tempAttendanceState[studentId] = { status: '', useTransfer: false, grantTransfer: false, memo: '' };
+            }
+
+            if (field === 'useTransfer' && checked) {
+                const studentMaster = state.students.find(s => s.id === studentId);
+                const currentBalance = studentMaster ? studentMaster.transfers : 0;
+                if (currentBalance <= 0) {
+                    showToast('振替残回数が 0 回です。手動で回数を調整するか、確認してご利用ください。', 'warning');
+                }
+            }
+
+            tempAttendanceState[studentId][field] = checked;
+            state.unsavedChanges = true;
+            updateUnsavedWarning();
+        }
+
+        function setAttendanceMemo(studentId, val) {
+            if (!tempAttendanceState[studentId]) {
+                tempAttendanceState[studentId] = { status: '', useTransfer: false, grantTransfer: false, memo: '' };
+            }
+            tempAttendanceState[studentId].memo = val;
+            state.unsavedChanges = true;
+            updateUnsavedWarning();
+        }
+
+        function markAll(type) {
+            const course = document.getElementById('attendance-course').value;
+            const eligibleStudents = state.students.filter(student => student.courses.includes(course));
+            
+            eligibleStudents.forEach(student => {
+                if (type === '出席' || type === '欠席') {
+                    setAttendanceStatus(student.id, type);
+                } else {
+                    if (tempAttendanceState[student.id]) {
+                        tempAttendanceState[student.id].status = '';
+                        tempAttendanceState[student.id].useTransfer = false;
+                        tempAttendanceState[student.id].grantTransfer = false;
+                    }
+                }
+            });
+
+            renderAttendanceTable(eligibleStudents);
+        }
+
+        // 出欠登録に合わせた、月ごとの振替トランザクション（加算・減算）処理
+        function saveAttendance() {
+            const date = document.getElementById('attendance-date').value;
+            const course = document.getElementById('attendance-course').value;
+            const dbKey = `${date}:${course}`;
+            const dateYM = date.substring(0, 7); // 対象日の年月（例: "2026-06"）
+
+            const previousRecords = state.attendance[dbKey] || {};
+
+            if (!state.attendance[dbKey]) {
+                state.attendance[dbKey] = {};
+            }
+
+            Object.keys(tempAttendanceState).forEach(studId => {
+                const newRecord = tempAttendanceState[studId];
+                const studentObj = state.students.find(s => s.id === studId);
+
+                if (!studentObj) return;
+
+                const prevRecord = previousRecords[studId] || {};
+                const prevUse = !!prevRecord.useTransfer;
+                const prevGrant = !!prevRecord.grantTransfer;
+
+                const newUse = !!newRecord.useTransfer;
+                const newGrant = !!newRecord.grantTransfer;
+
+                if (!studentObj.transfersByMonth) studentObj.transfersByMonth = {};
+
+                if (newRecord.status) {
+                    // 1) 以前登録した出欠情報の振替変動をロールバック
+                    if (prevUse) {
+                        // ロールバック: 消費を取り消し、一番古い有効期限の月へ戻す
+                        const oldestYM = getRelativeYearMonth(state.referenceMonth, -3);
+                        studentObj.transfersByMonth[oldestYM] = (studentObj.transfersByMonth[oldestYM] || 0) + 1;
+                    }
+                    if (prevGrant) {
+                        // ロールバック: 付与を取り消し、付与された日の月枠から引く
+                        if (studentObj.transfersByMonth[dateYM] && studentObj.transfersByMonth[dateYM] > 0) {
+                            studentObj.transfersByMonth[dateYM]--;
+                        } else {
+                            consumeTransferFIFO(studentObj, state.referenceMonth);
+                        }
+                    }
+
+                    // 2) 新しい出欠ステータスによる振替変動を反映
+                    if (newUse) {
+                        // 振替消費：FIFO（先入先出）で一番期限が近い月（古い月）から差し引く
+                        consumeTransferFIFO(studentObj, state.referenceMonth);
+                    }
+                    if (newGrant) {
+                        // 振替付与：出欠があった日の年月枠に加算
+                        studentObj.transfersByMonth[dateYM] = (studentObj.transfersByMonth[dateYM] || 0) + 1;
+                    }
+
+                    // 最終有効保有数を再計算
+                    recalculateStudentTotal(studentObj, state.referenceMonth);
+
+                    state.attendance[dbKey][studId] = {
+                        status: newRecord.status,
+                        useTransfer: newUse,
+                        grantTransfer: newGrant,
+                        memo: newRecord.memo || ''
+                    };
+                } else {
+                    // キャンセル時もロールバックを実行
+                    if (prevUse) {
+                        const oldestYM = getRelativeYearMonth(state.referenceMonth, -3);
+                        studentObj.transfersByMonth[oldestYM] = (studentObj.transfersByMonth[oldestYM] || 0) + 1;
+                    }
+                    if (prevGrant) {
+                        if (studentObj.transfersByMonth[dateYM] && studentObj.transfersByMonth[dateYM] > 0) {
+                            studentObj.transfersByMonth[dateYM]--;
+                        } else {
+                            consumeTransferFIFO(studentObj, state.referenceMonth);
+                        }
+                    }
+                    recalculateStudentTotal(studentObj, state.referenceMonth);
+                    delete state.attendance[dbKey][studId];
+                }
+            });
+
+            if (Object.keys(state.attendance[dbKey]).length === 0) {
+                delete state.attendance[dbKey];
+            }
+
+            localStorage.setItem('track_club_attendance', JSON.stringify(state.attendance));
+            localStorage.setItem('track_club_students', JSON.stringify(state.students));
+            state.unsavedChanges = false;
+            updateUnsavedWarning();
+            
+            showToast('出欠情報を保存し、振替数を更新しました。');
+            loadAttendanceList();
+        }
+
+        // FIFOで振替を消費するヘルパー関数
+        function consumeTransferFIFO(student, refYM) {
+            if (!student.transfersByMonth) student.transfersByMonth = {};
+            
+            let consumed = false;
+            // 期限が古い順（3ヶ月前 → 2ヶ月前 → 1ヶ月前 → 当月）に走査
+            for (let i = 3; i >= 0; i--) {
+                const ym = getRelativeYearMonth(refYM, -i);
+                if ((student.transfersByMonth[ym] || 0) > 0) {
+                    student.transfersByMonth[ym]--;
+                    consumed = true;
+                    break;
+                }
+            }
+            
+            // どこにも有効な振替がなければ基準月からマイナスする
+            if (!consumed) {
+                student.transfersByMonth[refYM] = (student.transfersByMonth[refYM] || 0) - 1;
+            }
+        }
+
+        function recalculateStudentTotal(student, refYM) {
+            let total = 0;
+            for (let i = 0; i <= 3; i++) {
+                const ym = getRelativeYearMonth(refYM, -i);
+                total += (student.transfersByMonth[ym] || 0);
+            }
+            student.transfers = Math.max(0, total);
+        }
+
+        function updateUnsavedWarning() {
+            const indicator = document.getElementById('unsaved-indicator');
+            if (state.unsavedChanges) {
+                indicator.classList.remove('invisible');
+                indicator.classList.add('visible');
+            } else {
+                indicator.classList.remove('visible');
+                indicator.classList.add('invisible');
+            }
+        }
+
+        function formatJapaneseDate(dateString) {
+            if (!dateString) return '';
+            const date = new Date(dateString);
+            const days = ['日', '月', '火', '水', '木', '金', '土'];
+            return `${date.getFullYear()}年 ${date.getMonth() + 1}月 ${date.getDate()}日 (${days[date.getDay()]})`;
+        }
+
+        // =========================================================================
+        // 生徒一覧表示部分を月別保有数や期限警告バッジが出るように刷新
+        // =========================================================================
+        function renderStudents() {
+            const tbody = document.getElementById('students-table-body');
+            const searchVal = document.getElementById('student-list-search').value.toLowerCase().trim();
+            const counter = document.getElementById('student-count-summary');
+            
+            tbody.innerHTML = '';
+
+            const filtered = state.students.filter(s => {
+                return s.name.toLowerCase().includes(searchVal) || 
+                       s.yomi.toLowerCase().includes(searchVal);
+            });
+
+            counter.textContent = `総登録生徒数: ${state.students.length}名 (表示中: ${filtered.length}名)  [基準月: ${formatYearMonthJP(state.referenceMonth)}]`;
+
+            if (filtered.length === 0) {
+                document.getElementById('no-students-list').classList.remove('hidden');
+                return;
+            }
+            document.getElementById('no-students-list').classList.add('hidden');
+
+            filtered.sort((a,b) => a.yomi.localeCompare(b.yomi, 'ja')).forEach(student => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition-all";
+
+                const coursesBadges = student.courses.map(c => {
+                    return `<span class="inline-block bg-slate-100 text-slate-700 text-[10px] font-semibold px-2 py-0.5 rounded-md mr-1.5 mb-1.5 border border-slate-200/50">${c}</span>`;
+                }).join('');
+
+                const transferVal = student.transfers || 0;
+
+                // 月別の保有内訳表示用のHTMLブロックを構築（古い順）
+                let detailsHTML = `<div class="text-[10px] text-slate-500 mt-1.5 flex flex-wrap gap-1.5 items-center">`;
+                let hasDetails = false;
+                
+                for (let i = 3; i >= 0; i--) {
+                    const ym = getRelativeYearMonth(state.referenceMonth, -i);
+                    const count = student.transfersByMonth ? (student.transfersByMonth[ym] || 0) : 0;
+                    
+                    if (count > 0) {
+                        hasDetails = true;
+                        const isSoonExpired = (i === 3); // 3ヶ月前の取得分は次の月替わり（来月1日）で消滅する
+                        detailsHTML += `
+                            <span class="inline-flex items-center px-2 py-0.5 rounded border ${
+                                isSoonExpired 
+                                ? 'bg-amber-50 text-amber-800 border-amber-200 animate-pulse' 
+                                : 'bg-slate-50 text-slate-600 border-slate-200'
+                            }">
+                                <span class="font-semibold mr-1">${formatYearMonthJP(ym).replace('2026年', '')}:</span> ${count}回
+                                ${isSoonExpired ? '<i class="fa-solid fa-clock-rotate-left text-[9px] ml-1.5 text-amber-600" title="来月1日に期限切れ消滅予定"></i>' : ''}
+                            </span>
+                        `;
+                    }
+                }
+                
+                if (!hasDetails) {
+                    detailsHTML += `<span class="text-slate-400 italic">内訳：なし</span>`;
+                }
+                detailsHTML += `</div>`;
+
+                tr.innerHTML = `
+                    <td class="py-4 pr-3 align-top">
+                        <p class="font-bold text-slate-800 text-sm">${student.name}</p>
+                        <p class="text-[10px] text-slate-400 mt-0.5">${student.yomi}</p>
+                        ${student.memo ? `<p class="text-[10px] bg-amber-50 border border-amber-100/50 text-amber-800 rounded px-1.5 py-0.5 mt-1.5 w-fit font-medium"><i class="fa-solid fa-note-sticky mr-1"></i>${student.memo}</p>` : ''}
+                    </td>
+                    <td class="py-4 pr-3 align-top">
+                        <div class="flex items-center space-x-2">
+                            <button onclick="modifyStudentTransfer('${student.id}', -1)" class="w-7 h-7 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full text-xs font-bold transition-colors shadow-sm">
+                                <i class="fa-solid fa-minus"></i>
+                            </button>
+                            <span class="w-10 text-center font-bold text-sm text-indigo-700 px-1 py-0.5 bg-indigo-50 border border-indigo-100 rounded">
+                                ${transferVal}
+                            </span>
+                            <button onclick="modifyStudentTransfer('${student.id}', 1)" class="w-7 h-7 flex items-center justify-center bg-indigo-100 hover:bg-indigo-200 text-indigo-700 rounded-full text-xs font-bold transition-colors shadow-sm">
+                                <i class="fa-solid fa-plus"></i>
+                            </button>
+                        </div>
+                        ${detailsHTML}
+                    </td>
+                    <td class="py-4 pr-3 align-top">
+                        <div class="flex flex-wrap">
+                            ${coursesBadges || '<span class="text-xs text-rose-500">所属なし</span>'}
+                        </div>
+                    </td>
+                    <td class="py-4 text-right align-top space-x-1">
+                        <button onclick="editStudent('${student.id}')" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors">
+                            <i class="fa-solid fa-user-pen"></i>
+                        </button>
+                        <button onclick="triggerDeleteStudent('${student.id}')" class="bg-rose-50 hover:bg-rose-100 text-rose-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors">
+                            <i class="fa-solid fa-user-xmark"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // 個別の手動増減：加算は基準月、減算はFIFO（古い月優先）
+        function modifyStudentTransfer(studentId, value) {
+            const student = state.students.find(s => s.id === studentId);
+            if (!student) return;
+
+            if (!student.transfersByMonth) student.transfersByMonth = {};
+
+            if (value > 0) {
+                const targetYM = state.referenceMonth;
+                student.transfersByMonth[targetYM] = (student.transfersByMonth[targetYM] || 0) + 1;
+                showToast(`${student.name}さんの ${formatYearMonthJP(targetYM)}分 として振替残数を1回追加しました。`);
+            } else {
+                let consumed = false;
+                for (let i = 3; i >= 0; i--) {
+                    const ym = getRelativeYearMonth(state.referenceMonth, -i);
+                    if ((student.transfersByMonth[ym] || 0) > 0) {
+                        student.transfersByMonth[ym]--;
+                        consumed = true;
+                        showToast(`${student.name}さんの ${formatYearMonthJP(ym)}分 振替残数を1回減らしました。`);
+                        break;
+                    }
+                }
+                if (!consumed) {
+                    student.transfersByMonth[state.referenceMonth] = Math.max(0, (student.transfersByMonth[state.referenceMonth] || 0) - 1);
+                    showToast(`${student.name}さんの 基準月(${formatYearMonthJP(state.referenceMonth)})分 振替残数を1回減らしました。`);
+                }
+            }
+
+            recalculateStudentTotal(student, state.referenceMonth);
+            localStorage.setItem('track_club_students', JSON.stringify(state.students));
+            renderStudents();
+        }
+
+        // 一括付与処理に対象月パラメータを適用
+        function applyBulkTransfer() {
+            const reason = document.getElementById('bulk-transfer-reason').value;
+            const courseFilter = document.getElementById('bulk-transfer-course').value;
+            const targetYM = document.getElementById('bulk-transfer-month').value;
+
+            let targetStudents = [];
+            if (courseFilter === 'all') {
+                targetStudents = state.students;
+            } else {
+                targetStudents = state.students.filter(s => s.courses.includes(courseFilter));
+            }
+
+            if (targetStudents.length === 0) {
+                showToast('対象となる生徒が見つかりませんでした。', 'warning');
+                return;
+            }
+
+            const targetLabel = courseFilter === 'all' ? '登録生徒全員' : courseFilter + 'の生徒全員';
+            showModal('振替一括付与の実行', `${targetLabel}（計 ${targetStudents.length} 名）に、「${reason}」に伴う振替権利 +1 回を一括で付与します。<br><br>付与対象月: <strong>${formatYearMonthJP(targetYM)}</strong> (期限はこの月から3ヶ月となります。)<br>よろしいですか？`, [
+                {
+                    text: '実行する（+1付与）',
+                    class: 'bg-amber-600 hover:bg-amber-700 text-white',
+                    action: function() {
+                        targetStudents.forEach(s => {
+                            if (!s.transfersByMonth) s.transfersByMonth = {};
+                            s.transfersByMonth[targetYM] = (s.transfersByMonth[targetYM] || 0) + 1;
+                            recalculateStudentTotal(s, state.referenceMonth);
+                        });
+                        localStorage.setItem('track_club_students', JSON.stringify(state.students));
+                        closeModal('custom-modal');
+                        showToast(`「${reason}」に伴い、${formatYearMonthJP(targetYM)}枠として一括付与を完了しました。`);
+                        renderStudents();
+                    }
+                },
+                {
+                    text: 'キャンセル',
+                    class: 'bg-slate-100 hover:bg-slate-200 text-slate-700',
+                    action: function() {
+                        closeModal('custom-modal');
+                    }
+                }
+            ]);
+        }
+
+        function resetStudentForm() {
+            document.getElementById('student-form').reset();
+            document.getElementById('student-edit-id').value = '';
+            document.getElementById('student-initial-transfers').value = '0';
+            document.getElementById('form-student-title').innerHTML = `<i class="fa-solid fa-user-plus mr-2 text-indigo-600"></i>生徒の新規登録`;
+            document.getElementById('btn-student-submit').textContent = '登録する';
+            document.getElementById('btn-cancel-edit').classList.add('hidden');
+
+            document.querySelectorAll('input[name="courses"]').forEach(chk => chk.checked = false);
+        }
+
+        // 新規追加、編集完了時の月別初期振替処理の調整
+        function handleStudentFormSubmit(event) {
+            event.preventDefault();
+
+            const editId = document.getElementById('student-edit-id').value;
+            const name = document.getElementById('student-name').value.trim();
+            const yomi = document.getElementById('student-yomi').value.trim();
+            const initialTransfers = parseInt(document.getElementById('student-initial-transfers').value) || 0;
+            const memo = document.getElementById('student-memo').value.trim();
+
+            const checkedCourses = [];
+            document.querySelectorAll('input[name="courses"]:checked').forEach(chk => {
+                checkedCourses.push(chk.value);
+            });
+
+            if (checkedCourses.length === 0) {
+                showToast("所属コースを少なくとも1つ選択してください。", "error");
+                return;
+            }
+
+            if (editId) {
+                const student = state.students.find(s => s.id === editId);
+                if (student) {
+                    student.name = name;
+                    student.yomi = yomi;
+                    student.memo = memo;
+                    student.courses = checkedCourses;
+                    
+                    const oldTotal = student.transfers || 0;
+                    if (initialTransfers !== oldTotal) {
+                        if (!student.transfersByMonth) student.transfersByMonth = {};
+                        // 差分調整（現在の基準月のスロットを調整）
+                        const diff = initialTransfers - oldTotal;
+                        student.transfersByMonth[state.referenceMonth] = Math.max(0, (student.transfersByMonth[state.referenceMonth] || 0) + diff);
+                        recalculateStudentTotal(student, state.referenceMonth);
+                    }
+                    showToast(`${name} さんの情報を更新しました。`);
+                }
+            } else {
+                const newStudent = {
+                    id: 'stud-' + Date.now(),
+                    name: name,
+                    yomi: yomi,
+                    courses: checkedCourses,
+                    memo: memo,
+                    transfers: initialTransfers,
+                    transfersByMonth: {}
+                };
+                newStudent.transfersByMonth[state.referenceMonth] = initialTransfers;
+                state.students.push(newStudent);
+                showToast(`${name} さんを新規登録しました。`);
+            }
+
+            localStorage.setItem('track_club_students', JSON.stringify(state.students));
+            resetStudentForm();
+            renderStudents();
+        }
+
+        function editStudent(id) {
+            const student = state.students.find(s => s.id === id);
+            if (!student) return;
+
+            document.getElementById('student-edit-id').value = student.id;
+            document.getElementById('student-name').value = student.name;
+            document.getElementById('student-yomi').value = student.yomi;
+            document.getElementById('student-initial-transfers').value = student.transfers || 0;
+            document.getElementById('student-memo').value = student.memo || '';
+
+            document.querySelectorAll('input[name="courses"]').forEach(chk => {
+                chk.checked = student.courses.includes(chk.value);
+            });
+
+            document.getElementById('form-student-title').innerHTML = `<i class="fa-solid fa-user-pen mr-2 text-amber-500"></i>生徒情報の編集`;
+            document.getElementById('btn-student-submit').textContent = '変更を保存する';
+            document.getElementById('btn-cancel-edit').classList.remove('hidden');
+
+            document.getElementById('form-student-title').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function triggerDeleteStudent(id) {
+            deleteStudentIdTarget = id;
+            document.getElementById('delete-modal').classList.remove('hidden');
+            
+            document.getElementById('btn-confirm-delete').onclick = function() {
+                executeDeleteStudent(deleteStudentIdTarget);
+                closeDeleteModal();
+            };
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('delete-modal').classList.add('hidden');
+            deleteStudentIdTarget = null;
+        }
+
+        function executeDeleteStudent(id) {
+            const studentIdx = state.students.findIndex(s => s.id === id);
+            if (studentIdx === -1) return;
+
+            const name = state.students[studentIdx].name;
+
+            state.students.splice(studentIdx, 1);
+            localStorage.setItem('track_club_students', JSON.stringify(state.students));
+
+            Object.keys(state.attendance).forEach(key => {
+                if (state.attendance[key][id]) {
+                    delete state.attendance[key][id];
+                }
+                if (Object.keys(state.attendance[key]).length === 0) {
+                    delete state.attendance[key];
+                }
+            });
+            localStorage.setItem('track_club_attendance', JSON.stringify(state.attendance));
+
+            showToast(`${name} さんの生徒データを削除しました。`, 'warning');
+            renderStudents();
+            resetStudentForm();
+        }
+
+        // =========================================================================
+        // BACKUP & RESTORE DATA OPERATION
+        // =========================================================================
+        function exportDataJSON() {
+            const dataStr = JSON.stringify(state, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const link = document.createElement('a');
+            link.href = url;
+            const dateStr = new Date().toISOString().split('T')[0];
+            link.download = `陸上クラブ出欠・振替管理バックアップ_${dateStr}.json`;
+            link.click();
+            
+            showToast('JSONエクスポートに成功しました。');
+        }
+
+        function importDataJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    
+                    if (parsed.students && parsed.attendance) {
+                        state.students = parsed.students;
+                        state.students.forEach(s => {
+                            if (s.transfers === undefined) s.transfers = 0;
+                            if (!s.transfersByMonth) {
+                                s.transfersByMonth = {};
+                                s.transfersByMonth[state.referenceMonth] = s.transfers;
+                            }
+                        });
+
+                        state.attendance = parsed.attendance;
+                        state.unsavedChanges = false;
+                        if (parsed.referenceMonth) {
+                            state.referenceMonth = parsed.referenceMonth;
+                            document.getElementById('system-reference-month').value = parsed.referenceMonth;
+                        }
+
+                        localStorage.setItem('track_club_students', JSON.stringify(state.students));
+                        localStorage.setItem('track_club_attendance', JSON.stringify(state.attendance));
+
+                        showToast('データを正常に復元しました！');
+                        
+                        processExpirationsAndRecalculate(true);
+                        populateBulkMonthOptions();
+                        renderStudents();
+                        renderDashboard();
+                        loadAttendanceList();
+                    } else {
+                        showToast('不正なバックアップファイルの構造です。', 'error');
+                    }
+                } catch (err) {
+                    showToast('読み込み中にエラーが発生しました。', 'error');
+                    console.error(err);
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // =========================================================================
+        // EXCEL CSV EXPORTER
+        // =========================================================================
+        function exportAttendanceCSV() {
+            if (Object.keys(state.attendance).length === 0) {
+                showToast('書き出す出欠記録がありません。', 'error');
+                return;
+            }
+
+            let csvContent = "\uFEFF";
+            csvContent += "日付,コース,生徒ID,生徒名,出欠ステータス,振替消費フラグ,振替付与フラグ,メモ\n";
+
+            const sortedKeys = Object.keys(state.attendance).sort();
+
+            sortedKeys.forEach(key => {
+                const [date, course] = key.split(':');
+                const studentRecords = state.attendance[key];
+
+                Object.keys(studentRecords).forEach(studId => {
+                    const studentObj = state.students.find(s => s.id === studId);
+                    const name = studentObj ? studentObj.name : "不明な生徒";
+                    const record = studentRecords[studId];
+
+                    const cleanMemo = (record.memo || '').replace(/"/g, '""');
+                    const useTrStr = record.useTransfer ? "消費" : "なし";
+                    const grantTrStr = record.grantTransfer ? "付与" : "なし";
+
+                    csvContent += `"${date}","${course}","${studId}","${name}","${record.status}","${useTrStr}","${grantTrStr}","${cleanMemo}"\n`;
+                });
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            const todayStr = new Date().toISOString().split('T')[0];
+            link.download = `陸上クラブ出欠・振替履歴_${todayStr}.csv`;
+            link.click();
+
+            showToast('CSVファイルを書き出しました！');
+        }
+
+        function confirmResetData(actionType) {
+            let message = '';
+            if (actionType === 'clear') {
+                message = '登録されているすべての生徒データ、保有振替、および過去のすべての出欠記録が即座に消去されます。宜しいですか？';
+            } else {
+                message = '現在登録されているすべてのデータが消去され、デモ用の初期状態の生徒データ（振替残あり）および出欠記録が再配置されます。宜しいですか？';
+            }
+
+            showModal('データの消去と初期化', message, [
+                {
+                    text: '実行する (消去)',
+                    class: 'bg-rose-600 hover:bg-rose-700 text-white',
+                    action: function() {
+                        if (actionType === 'clear') {
+                            state.students = [];
+                            state.attendance = {};
+                            localStorage.removeItem('track_club_students');
+                            localStorage.removeItem('track_club_attendance');
+                            showToast('データを完全消去しました。', 'warning');
+                        } else {
+                            state.students = JSON.parse(JSON.stringify(MOCK_STUDENTS));
+                            state.attendance = generateMockAttendance();
+                            localStorage.setItem('track_club_students', JSON.stringify(state.students));
+                            localStorage.setItem('track_club_attendance', JSON.stringify(state.attendance));
+                            showToast('デモデータを再構築しました。');
+                        }
+                        
+                        state.unsavedChanges = false;
+                        state.referenceMonth = "2026-06";
+                        document.getElementById('system-reference-month').value = "2026-06";
+                        updateUnsavedWarning();
+                        closeModal('custom-modal');
+
+                        processExpirationsAndRecalculate(true);
+                        populateBulkMonthOptions();
+                        renderStudents();
+                        renderDashboard();
+                        loadAttendanceList();
+                        switchTab('dashboard');
+                    }
+                },
+                {
+                    text: 'キャンセル',
+                    class: 'bg-slate-100 hover:bg-slate-200 text-slate-700',
+                    action: function() {
+                        closeModal('custom-modal');
+                    }
+                }
+            ]);
+        }
+    </script>
+</body>
+</html>
